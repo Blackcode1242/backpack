@@ -1,17 +1,17 @@
 {
   "name": "Backpack",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "manifest_version": 1,
   "description": "Inventários espaciais e individuais para Owlbear Rodeo.",
   "author": "Blackcode1242",
   "homepage_url": "https://github.com/Blackcode1242/backpack",
-  "icon": "https://blackcode1242.github.io/backpack/icon.svg?v=0.1.1",
+  "icon": "https://blackcode1242.github.io/backpack/icon.svg?v=0.1.2",
   "action": {
     "title": "Backpack",
-    "icon": "https://blackcode1242.github.io/backpack/icon.svg?v=0.1.1",
-    "popover": "https://blackcode1242.github.io/backpack/?v=0.1.1",
-    "width": 560,
-    "height": 740
+    "icon": "https://blackcode1242.github.io/backpack/icon.svg?v=0.1.2",
+    "popover": "https://blackcode1242.github.io/backpack/?v=0.1.2",
+    "width": 380,
+    "height": 300
   },
-  "background_url": "https://blackcode1242.github.io/backpack/background.html?v=0.1.1"
+  "background_url": "https://blackcode1242.github.io/backpack/background.html?v=0.1.2"
 }
