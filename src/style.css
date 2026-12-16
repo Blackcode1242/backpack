@@ -351,3 +351,61 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   .app-footer { flex-direction: column; align-items: flex-start; gap: 4px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; } }
+
+
+/* Compact GM launcher and fullscreen opening */
+.backpack-shell.control-panel { min-height: 0; height: 100%; padding: 13px; overflow: auto; gap: 14px; justify-content: flex-start; }
+.control-panel .app-header { min-height: 42px; padding-bottom: 10px; }
+.control-panel .brand-lockup h1 { font-size: 22px; }
+.control-content { display: grid; gap: 9px; padding: 14px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface-raised); box-shadow: inset 0 1px #ffffff0a, 0 5px 14px #0004; }
+.control-label { color: var(--muted); font: 600 10px "IBM Plex Mono", monospace; letter-spacing: .12em; text-transform: uppercase; }
+.control-content select { width: 100%; min-width: 0; padding: 10px; border: 1px solid var(--line); border-radius: 4px; color: var(--text); background: var(--surface-inset); }
+.control-actions { display: grid; grid-template-columns: .8fr 1.2fr; gap: 8px; margin-top: 4px; }
+.control-actions .button { min-height: 38px; }
+.fullscreen-mode { animation: backpack-open .48s cubic-bezier(.2,.8,.2,1) both; transform-origin: center; }
+@keyframes backpack-open { 0% { opacity: 0; transform: scale(.965) translateY(12px); filter: brightness(.55); } 65% { opacity: 1; transform: scale(1.008); filter: brightness(1.08); } 100% { opacity: 1; transform: scale(1); filter: brightness(1); } }
+
+/* Grid is only a measuring guide; items float above it without tile backgrounds. */
+.inventory-grid { border: 0 !important; background: transparent !important; box-shadow: none !important; overflow: visible; }
+.grid-cells { pointer-events: none; }
+.grid-cell, .grid-cell:nth-child(odd) { background: transparent !important; }
+.inventory-item { padding: 0 !important; border: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; overflow: visible; transition: filter .18s ease, transform .18s cubic-bezier(.2,.8,.2,1); }
+.inventory-item img { width: 100%; height: 100%; max-width: 100%; max-height: 100%; object-fit: contain; filter: drop-shadow(0 3px 4px #000b); transition: transform .26s cubic-bezier(.2,.8,.2,1), filter .18s ease; }
+.inventory-item.rotated img { transform: rotate(90deg); animation: item-rotate-in .26s cubic-bezier(.2,.8,.2,1); }
+@keyframes item-rotate-in { from { transform: rotate(0deg) scale(.82); } to { transform: rotate(90deg) scale(1); } }
+.inventory-item:hover { transform: translateY(-4px) scale(1.045); filter: brightness(1.13); }
+.inventory-item:hover img { filter: drop-shadow(0 8px 8px #000d) brightness(1.08); }
+.inventory-item.selected { outline: 0 !important; filter: drop-shadow(0 0 5px #f0d18b99); }
+.inventory-item.selected img { filter: drop-shadow(0 0 5px #f0d18b) drop-shadow(0 4px 5px #000b); }
+.inventory-item .item-glyph { text-shadow: 0 3px 7px #000d; }
+.inventory-item .item-quantity { right: -3px; bottom: -3px; }
+
+/* Preserve the original steel-green Tactical and charcoal Case palettes. */
+.backpack-shell.style-tactical {
+  --bag-outer: #343a3b; --bag-mid: #1d2427; --bag-edge: #718080; --bag-stitch: #879b99;
+  --surface: #20292a; --surface-raised: #283233; --surface-inset: #111819;
+  --line: #4c5d5e; --text: #e1e7e2; --muted: #9aa9a3; --accent: #c1cbc2; --accent-dark: #465756; --shell-ink: #e9eee8;
+  background: radial-gradient(ellipse at center, #252d2c 0%, #111819 70%);
+}
+.backpack-shell.style-tactical .bag-stage { border: 1px solid #5b6869; border-radius: 22px 22px 15px 15px; background: linear-gradient(145deg, #272d30, #151b1f 33%, #101619 80%); }
+.backpack-shell.style-tactical .bag-stage::before { border-color: #83918a4c; }
+.backpack-shell.style-tactical .inspect-panel { background: linear-gradient(160deg, #222d2d, #121a1a); border-color: #4c6060; }
+.backpack-shell.style-tactical .gm-toolbar, .backpack-shell.style-tactical .player-toolbar { background: #181d1fdd; border-color: #4b5a5b; }
+.backpack-shell.style-tactical .button { border-color: #5a6a6b; background: #273233; }
+.backpack-shell.style-tactical .button.primary { border-color: #8eaaa0; background: linear-gradient(135deg, #536d68, #314744); }
+.backpack-shell.style-tactical .icon-button { border-color: #5c6d6d; background: #253031; }
+
+.backpack-shell.style-case {
+  --bag-outer: #45443e; --bag-mid: #252622; --bag-edge: #898879; --bag-stitch: #aaa68e;
+  --surface: #282923; --surface-raised: #35362f; --surface-inset: #151713;
+  --line: #66685b; --text: #e9e5d8; --muted: #a8a58d; --accent: #d4c69c; --accent-dark: #605a42; --shell-ink: #f0ebdc;
+  background: radial-gradient(ellipse at center, #2d2e29 0%, #121510 70%);
+}
+.backpack-shell.style-case .bag-stage { border-radius: 12px; background: linear-gradient(145deg, #34342f, #1c1e1b 42%, #101310); border-color: #81806e; box-shadow: inset 0 0 0 8px #11130f, inset 0 0 30px #000c, 0 12px 25px #0007; }
+.backpack-shell.style-case .bag-stage::before { border-color: #9b998455; }
+.backpack-shell.style-case .inspect-panel { border-radius: 5px; background: linear-gradient(160deg, #34352e, #171a16); border-color: #777767; }
+.backpack-shell.style-case .gm-toolbar, .backpack-shell.style-case .player-toolbar { background: #1d1e19dd; border-color: #777767; }
+.backpack-shell.style-case .button { border-color: #777867; background: linear-gradient(#484940, #252720); }
+.backpack-shell.style-case .button.primary { border-color: #b5a67d; background: linear-gradient(#8a7b53, #4a4934); }
+.backpack-shell.style-case .icon-button { border-color: #83836d; background: linear-gradient(#545648, #292d25); }
+@media (max-width: 440px) { .control-panel { padding: 10px; } .control-actions { grid-template-columns: 1fr; } }
