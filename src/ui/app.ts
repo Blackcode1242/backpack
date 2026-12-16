@@ -127,7 +127,6 @@ function itemDialogMarkup(item?: InventoryItem): string {
           <label>Largura<input name="width" type="number" min="1" max="16" value="${item?.width ?? 2}"></label>
           <label>Altura<input name="height" type="number" min="1" max="16" value="${item?.height ?? 2}"></label>
           <label>Quantidade<input name="quantity" type="number" min="1" max="999" value="${item?.quantity ?? 1}"></label>
-          <label>Ícone<input name="icon" maxlength="4" value="${escapeHtml(item?.icon || "◆")}"></label>
         </div>
         <label class="check-label"><input name="allowRotation" type="checkbox" ${item?.allowRotation === false ? "" : "checked"}> Permitir rotação</label>
         <div class="dialog-actions"><button class="button primary" type="submit">${editing ? "Salvar alterações" : "Adicionar item"}</button></div>
@@ -434,7 +433,6 @@ export function mountInventoryApp(
         width: Math.max(1, Math.min(16, Number(data.get("width") || 1))),
         height: Math.max(1, Math.min(16, Number(data.get("height") || 1))),
         quantity: Math.max(1, Math.min(999, Number(data.get("quantity") || 1))),
-        icon: String(data.get("icon") || "◆").slice(0, 12),
         allowRotation: data.get("allowRotation") === "on"
       };
 
@@ -454,7 +452,6 @@ export function mountInventoryApp(
           width: patch.width,
           height: patch.height,
           quantity: patch.quantity,
-          icon: patch.icon,
           allowRotation: patch.allowRotation
         };
         if (state.selectedPlayerId === state.ownPlayerId) {
