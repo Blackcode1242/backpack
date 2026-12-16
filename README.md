@@ -2,7 +2,7 @@
 
 Inventário visual por personagem, inspirado em inventários espaciais de jogos de sobrevivência. Esta extensão é independente e está preparada para conversar com **Inventário do Mestre**.
 
-## Primeira versão — 0.1.0
+## Primeira versão — 0.1.1
 
 - Mochilas: Aventureiro, Tática e Maleta rígida.
 - Grade configurável (padrão 8 × 8, até 16 × 16).
