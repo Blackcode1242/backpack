@@ -69,7 +69,7 @@ function itemMarkup(state: InventoryAppState, selectedItemId: string): string {
     const selected = selectedItemId === item.instanceId;
     const image = safeImageUrl(item.imageUrl);
     return `
-      <button class="inventory-item ${selected ? "selected" : ""} ${item.rotated ? "rotated" : ""}" draggable="true"
+      <button class="inventory-item ${selected ? "selected" : ""} ${item.rotated ? "rotated" : ""} ${rotatingItemId === item.instanceId ? rotationAnimation : ""}" draggable="true"
         data-item-id="${escapeHtml(item.instanceId)}" data-name="${escapeHtml(item.name)}"
         data-description="${escapeHtml(item.description || "Sem descrição.")}"
         aria-label="${escapeHtml(item.name)}"
@@ -162,6 +162,9 @@ export function mountInventoryApp(
   let selectedItemId = "";
   let editingItemId: string | null = null;
   let busy = false;
+  let fullscreenAnimationPending = true;
+  let rotatingItemId = "";
+  let rotationAnimation: "turn-cw" | "turn-ccw" = "turn-cw";
 
   const notify = (message: string): void => {
     const toast = root.querySelector<HTMLElement>("#toast");
@@ -215,7 +218,7 @@ export function mountInventoryApp(
     if (!selected) selectedItemId = "";
 
     root.innerHTML = `
-      <main class="backpack-shell fullscreen-mode style-${inventory.containerStyle}">
+      <main class="backpack-shell ${state.fullscreen && fullscreenAnimationPending ? "fullscreen-mode" : ""} style-${inventory.containerStyle}">
         <div class="bag-leather-grain" aria-hidden="true"></div>
         <header class="app-header">
           <div class="brand-lockup"><span class="brand-mark">B</span><div><h1>BACKPACK</h1></div></div>
@@ -254,6 +257,8 @@ export function mountInventoryApp(
         <div id="item-hover-card" class="item-hover-card" aria-hidden="true"></div>
         <div id="toast" role="status" aria-live="polite"></div>
       </main>`;
+    fullscreenAnimationPending = false;
+    rotatingItemId = "";
   };
 
   const fillItemForm = (item?: InventoryItem): void => {
@@ -319,7 +324,7 @@ export function mountInventoryApp(
       render();
       return;
     }
-    if (action === "expand") { actions.onExpand(); return; }
+    if (action === "expand" || action === "open-backpack") { actions.onExpand(state.selectedPlayerId); return; }
     if (action === "close-fullscreen") { actions.onCloseFullscreen(); return; }
     if (action === "add") { fillItemForm(); return; }
     if (action === "edit-item") {
@@ -351,6 +356,9 @@ export function mountInventoryApp(
     if (!itemId) return;
 
     if (action === "rotate") {
+      const rotatingItem = state.inventory.items.find((entry) => entry.instanceId === itemId);
+      rotatingItemId = itemId;
+      rotationAnimation = rotatingItem?.rotated ? "turn-ccw" : "turn-cw";
       if (state.selectedPlayerId === state.ownPlayerId) {
         const next = rotateItem(state.inventory, itemId);
         if (next) await updateInventory(next); else notify("Não foi possível girar: não há espaço livre para o item.");
