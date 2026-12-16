@@ -21,6 +21,9 @@ export type InventoryAppActions = {
   onCloseFullscreen: () => void;
 };
 
+let rotatingItemId = "";
+let rotationAnimation: "turn-cw" | "turn-ccw" = "turn-cw";
+
 const STYLE_LABELS: Record<ContainerStyle, string> = {
   adventurer: "Aventureiro",
   tactical: "Tático",
@@ -163,8 +166,6 @@ export function mountInventoryApp(
   let editingItemId: string | null = null;
   let busy = false;
   let fullscreenAnimationPending = true;
-  let rotatingItemId = "";
-  let rotationAnimation: "turn-cw" | "turn-ccw" = "turn-cw";
 
   const notify = (message: string): void => {
     const toast = root.querySelector<HTMLElement>("#toast");
