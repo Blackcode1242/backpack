@@ -362,11 +362,18 @@ export function mountInventoryApp(
       rotationAnimation = rotatingItem?.rotated ? "turn-ccw" : "turn-cw";
       if (state.selectedPlayerId === state.ownPlayerId) {
         const next = rotateItem(state.inventory, itemId);
-        if (next) await updateInventory(next); else notify("Não foi possível girar: não há espaço livre para o item.");
+        if (next) {
+          // Saving the local inventory already triggers a render in the host callback.
+          // Avoid rendering a second time, which would immediately remove the animation class.
+          await updateInventory(next);
+        } else {
+          notify("Não foi possível girar: não há espaço livre para o item.");
+          render();
+        }
       } else if (state.role === "GM") {
         await actions.onAdminCommand(state.selectedPlayerId, { action: "rotate", instanceId: itemId });
+        render();
       }
-      render();
     }
     if (action === "remove" && state.role === "GM") {
       if (!window.confirm("Remover este item do inventário?")) return;
