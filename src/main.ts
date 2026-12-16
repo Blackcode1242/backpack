@@ -22,7 +22,9 @@ if (!OBR.isAvailable) {
       ]);
       let ownInventory = inventory;
       let players: PartyMember[] = [];
-      let selectedPlayerId = ownPlayerId;
+      const params = new URLSearchParams(window.location.search);
+      const fullscreen = params.get("fullscreen") === "1";
+      let selectedPlayerId = params.get("player") || ownPlayerId;
 
       const refreshPlayers = async (): Promise<void> => {
         players = await getPartyMembers();
@@ -45,7 +47,7 @@ if (!OBR.isAvailable) {
           inventory: selectedPlayerId === ownPlayerId
             ? ownInventory
             : member ? inventoryFromMember(member) : createEmptyInventory(),
-          fullscreen: new URLSearchParams(window.location.search).get("fullscreen") === "1"
+          fullscreen
         };
       };
 
@@ -75,9 +77,10 @@ if (!OBR.isAvailable) {
           const first = chosen && chosen[0];
           return first?.image?.url || null;
         },
-        onExpand: (): void => {
+        onExpand: (playerId: string): void => {
           const url = new URL(window.location.href);
           url.searchParams.set("fullscreen", "1");
+          url.searchParams.set("player", playerId);
           void OBR.modal.open({
             id: EXTENSION_ID + "/full-inventory",
             url: url.toString(),
@@ -85,7 +88,7 @@ if (!OBR.isAvailable) {
             height: 900,
             fullScreen: true,
             hidePaper: true
-          });
+          }).then(() => OBR.action.close()).catch((error) => console.error("Backpack: não foi possível abrir a mochila.", error));
         },
         onCloseFullscreen: (): void => {
           void OBR.modal.close(EXTENSION_ID + "/full-inventory");
@@ -94,6 +97,21 @@ if (!OBR.isAvailable) {
 
       rerender = mountInventoryApp(root!, getState, appActions);
       await refreshPlayers();
+
+      const openForPlayer = async (): Promise<void> => {
+        if (role !== "PLAYER" || fullscreen) return;
+        const url = new URL(window.location.href);
+        url.searchParams.set("fullscreen", "1");
+        url.searchParams.set("player", ownPlayerId);
+        await OBR.modal.open({ id: EXTENSION_ID + "/full-inventory", url: url.toString(), width: 1280, height: 900, fullScreen: true, hidePaper: true });
+        await OBR.action.close().catch(() => undefined);
+      };
+      try {
+        if (await OBR.action.isOpen()) await openForPlayer();
+        OBR.action.onOpenChange((open) => { if (open) void openForPlayer(); });
+      } catch (error) {
+        console.warn("Backpack: não foi possível observar a abertura da extensão.", error);
+      }
 
       const stopParty = OBR.party.onChange(() => { void refreshPlayers(); });
       const stopPlayer = OBR.player.onChange(async (player) => {
