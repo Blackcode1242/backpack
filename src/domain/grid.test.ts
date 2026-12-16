@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addItem, canPlace, findFirstFit, moveItem, rotateItem, updateInventorySettings } from "./grid";
+import { addItem, canPlace, findFirstFit, moveItem, rotateItem, updateInventorySettings, updateItem } from "./grid";
 import { createEmptyInventory, type InventoryItem } from "./model";
 
 const item = (instanceId: string, width = 2, height = 2): InventoryItem => ({
@@ -39,6 +39,57 @@ describe("inventory grid", () => {
   it("adds items in the first available slot", () => {
     const result = addItem(createEmptyInventory(), item("a", 1, 1));
     expect(result?.items[0]).toMatchObject({ x: 0, y: 0, rotated: false });
+  });
+
+  it("relocates an item when rotation is blocked at its current position", () => {
+    const inventory = {
+      ...createEmptyInventory(),
+      gridWidth: 5,
+      gridHeight: 5,
+      items: [
+        { ...item("rifle", 2, 3), x: 0, y: 0 },
+        { ...item("blocker", 1, 3), x: 2, y: 0, allowRotation: false }
+      ]
+    };
+    const result = rotateItem(inventory, "rifle");
+    expect(result?.items.find((entry) => entry.instanceId === "rifle")).toMatchObject({
+      rotated: true,
+      x: 0,
+      y: 3
+    });
+  });
+
+  it("edits item details and finds room for a larger footprint", () => {
+    const inventory = {
+      ...createEmptyInventory(),
+      gridWidth: 6,
+      gridHeight: 6,
+      items: [
+        { ...item("case", 2, 2), x: 0, y: 0 },
+        { ...item("blocker", 2, 2), x: 2, y: 0 }
+      ]
+    };
+    const result = updateItem(inventory, "case", { name: "Maleta médica", width: 3, height: 2 });
+    expect(result?.items.find((entry) => entry.instanceId === "case")).toMatchObject({
+      name: "Maleta médica",
+      width: 3,
+      height: 2,
+      x: 0,
+      y: 2
+    });
+  });
+
+  it("rejects edits when the new footprint cannot fit", () => {
+    const inventory = {
+      ...createEmptyInventory(),
+      gridWidth: 2,
+      gridHeight: 2,
+      items: [
+        { ...item("a", 1, 2), x: 0, y: 0 },
+        { ...item("b", 1, 2), x: 1, y: 0 }
+      ]
+    };
+    expect(updateItem(inventory, "a", { width: 2, height: 2 })).toBeNull();
   });
 
   it("auto-rotates a long item when only the horizontal footprint fits", () => {

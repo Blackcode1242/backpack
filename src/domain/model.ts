@@ -16,6 +16,10 @@ export type InventoryItem = {
   allowRotation: boolean;
 };
 
+export type ItemPatch = Partial<Pick<InventoryItem,
+  "name" | "description" | "imageUrl" | "icon" | "width" | "height" | "quantity" | "allowRotation"
+>>;
+
 export type InventoryData = {
   schemaVersion: 1;
   gridWidth: number;

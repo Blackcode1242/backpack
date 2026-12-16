@@ -1,4 +1,4 @@
-import type { InventoryData, InventoryItem } from "./model";
+import type { InventoryData, InventoryItem, ItemPatch } from "./model";
 
 export type Footprint = { width: number; height: number };
 
@@ -67,12 +67,55 @@ export function rotateItem(inventory: InventoryData, instanceId: string): Invent
   const item = inventory.items.find((entry) => entry.instanceId === instanceId);
   if (!item || !item.allowRotation) return null;
   const rotated = !item.rotated;
-  if (!canPlace(inventory, item, item.x, item.y, rotated)) return null;
+  const otherItems = inventory.items.filter((entry) => entry.instanceId !== instanceId);
+  const withoutItem = { ...inventory, items: otherItems };
+  const position = canPlace(withoutItem, item, item.x, item.y, rotated)
+    ? { x: item.x, y: item.y }
+    : findFirstFit(withoutItem, item, rotated);
+  if (!position) return null;
   return {
     ...inventory,
-    items: inventory.items.map((entry) => entry.instanceId === instanceId ? { ...entry, rotated } : entry),
+    items: inventory.items.map((entry) => entry.instanceId === instanceId ? { ...entry, ...position, rotated } : entry),
     updatedAt: Date.now()
   };
+}
+
+export function updateItem(inventory: InventoryData, instanceId: string, patch: ItemPatch): InventoryData | null {
+  const item = inventory.items.find((entry) => entry.instanceId === instanceId);
+  if (!item) return null;
+
+  const withoutItem: InventoryData = {
+    ...inventory,
+    items: inventory.items.filter((entry) => entry.instanceId !== instanceId)
+  };
+  const updated: InventoryItem = {
+    ...item,
+    ...patch,
+    width: Math.max(1, Math.min(16, Math.floor(Number(patch.width ?? item.width) || 1))),
+    height: Math.max(1, Math.min(16, Math.floor(Number(patch.height ?? item.height) || 1))),
+    quantity: Math.max(1, Math.min(999, Math.floor(Number(patch.quantity ?? item.quantity) || 1))),
+    allowRotation: patch.allowRotation ?? item.allowRotation
+  };
+  if (!updated.allowRotation) updated.rotated = false;
+
+  const orientations = updated.allowRotation && updated.rotated
+    ? [true, false]
+    : updated.allowRotation
+      ? [false, true]
+      : [false];
+  for (const rotated of orientations) {
+    const currentPosition = canPlace(withoutItem, updated, item.x, item.y, rotated)
+      ? { x: item.x, y: item.y }
+      : findFirstFit(withoutItem, updated, rotated);
+    if (currentPosition) {
+      return {
+        ...withoutItem,
+        items: [...withoutItem.items, { ...updated, ...currentPosition, rotated }],
+        updatedAt: Date.now()
+      };
+    }
+  }
+  return null;
 }
 
 export function addItem(inventory: InventoryData, item: InventoryItem): InventoryData | null {

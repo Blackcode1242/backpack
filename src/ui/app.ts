@@ -1,5 +1,5 @@
-import { addItem, moveItem, rotateItem, getFootprint, updateInventorySettings } from "../domain/grid";
-import { createItemInstance, type ContainerStyle, type InventoryData, type ItemTemplate } from "../domain/model";
+import { addItem, moveItem, rotateItem, getFootprint, updateInventorySettings, updateItem } from "../domain/grid";
+import { createItemInstance, type ContainerStyle, type InventoryData, type InventoryItem, type ItemPatch, type ItemTemplate } from "../domain/model";
 import type { AdminCommand, PartyMember } from "../obr/integration";
 
 export type InventoryAppState = {
@@ -9,13 +9,16 @@ export type InventoryAppState = {
   selectedPlayerName: string;
   players: PartyMember[];
   inventory: InventoryData;
+  fullscreen: boolean;
 };
 
 export type InventoryAppActions = {
   onSelectPlayer: (playerId: string) => void;
   onSaveOwnInventory: (inventory: InventoryData) => Promise<void>;
   onAdminCommand: (playerId: string, command: AdminCommand) => Promise<void>;
+  onChooseImage: () => Promise<string | null>;
   onExpand: () => void;
+  onCloseFullscreen: () => void;
 };
 
 const STYLE_LABELS: Record<ContainerStyle, string> = {
@@ -42,7 +45,7 @@ function safeImageUrl(value: string): string {
 function selectedItemMarkup(state: InventoryAppState, selectedItemId: string): string {
   const item = state.inventory.items.find((entry) => entry.instanceId === selectedItemId);
   if (!item) {
-    return `<div class="inspect-empty"><span class="inspect-symbol">⌖</span><strong>Inspecione um item</strong><p>Selecione um objeto na mochila para ver seus detalhes.</p></div>`;
+    return `<div class="inspect-empty"><span class="inspect-symbol">⌖</span><strong>Inspecionar objeto</strong><p>Selecione um item para consultar seus detalhes.</p></div>`;
   }
   const footprint = getFootprint(item);
   const image = safeImageUrl(item.imageUrl);
@@ -50,10 +53,12 @@ function selectedItemMarkup(state: InventoryAppState, selectedItemId: string): s
     <div class="inspect-art">${image ? `<img src="${escapeHtml(image)}" alt="">` : `<span>${escapeHtml(item.icon)}</span>`}</div>
     <div class="inspect-heading"><div><span class="eyebrow">OBJETO</span><h2>${escapeHtml(item.name)}</h2></div><span class="item-count">×${item.quantity}</span></div>
     <p class="inspect-description">${escapeHtml(item.description || "Sem descrição cadastrada.")}</p>
-    <div class="inspect-meta"><span>ESPAÇO</span><b>${footprint.width} × ${footprint.height}</b><span>ORIENTAÇÃO</span><b>${item.rotated ? "Horizontal" : "Vertical"}</b></div>
+    <div class="inspect-meta"><span>ESPAÇO</span><b>${footprint.width} × ${footprint.height}</b><span>POSIÇÃO</span><b>${item.rotated ? "Girado" : "Original"}</b></div>
     <div class="inspect-actions">
       <button class="button secondary" data-action="rotate" data-item-id="${escapeHtml(item.instanceId)}" ${item.allowRotation ? "" : "disabled"}>↻ Girar</button>
-      ${state.role === "GM" ? `<button class="button danger" data-action="remove" data-item-id="${escapeHtml(item.instanceId)}">Remover</button>` : ""}
+      ${state.role === "GM" ? `
+        <button class="button secondary" data-action="edit-item" data-item-id="${escapeHtml(item.instanceId)}">Editar</button>
+        <button class="button danger" data-action="remove" data-item-id="${escapeHtml(item.instanceId)}">Remover</button>` : ""}
     </div>`;
 }
 
@@ -66,12 +71,11 @@ function itemMarkup(state: InventoryAppState, selectedItemId: string): string {
     return `
       <button class="inventory-item ${selected ? "selected" : ""}" draggable="true"
         data-item-id="${escapeHtml(item.instanceId)}" data-name="${escapeHtml(item.name)}"
-        data-description="${escapeHtml(item.description || item.name)}"
+        data-description="${escapeHtml(item.description || "Sem descrição.")}"
         aria-label="${escapeHtml(item.name)}"
         style="left:${(item.x / inventory.gridWidth) * 100}%;top:${(item.y / inventory.gridHeight) * 100}%;width:${(footprint.width / inventory.gridWidth) * 100}%;height:${(footprint.height / inventory.gridHeight) * 100}%">
         ${image ? `<img src="${escapeHtml(image)}" alt="" draggable="false">` : `<span class="item-glyph">${escapeHtml(item.icon)}</span>`}
         ${item.quantity > 1 ? `<span class="item-quantity">${item.quantity}</span>` : ""}
-        <span class="item-name">${escapeHtml(item.name)}</span>
       </button>`;
   }).join("");
 }
@@ -89,7 +93,7 @@ function gridMarkup(state: InventoryAppState, selectedItemId: string): string {
         <div class="grid-cells">${cells}</div>
         <div class="grid-items">${itemMarkup(state, selectedItemId)}</div>
       </div>
-      <div class="grid-footline"><span>ARRASTE PARA ORGANIZAR</span><span>↻ CLIQUE PARA INSPECIONAR</span></div>
+      <div class="grid-footline"><span>ARRASTE PARA ORGANIZAR</span><span>↻ INSPECIONE E GIRE</span></div>
     </div>`;
 }
 
@@ -101,39 +105,53 @@ function playerOptions(state: InventoryAppState): string {
   }).join("");
 }
 
-function dialogsMarkup(state: InventoryAppState): string {
+function itemDialogMarkup(item?: InventoryItem): string {
+  const editing = Boolean(item);
+  return `
+    <dialog id="item-dialog" class="backpack-dialog">
+      <form id="item-form">
+        <div class="dialog-heading">
+          <div><span class="eyebrow">${editing ? "ALTERAR OBJETO" : "NOVO OBJETO"}</span><h2>${editing ? "Editar item" : "Adicionar à mochila"}</h2></div>
+          <button type="button" class="icon-button" data-action="close-item-dialog" aria-label="Fechar">×</button>
+        </div>
+        <label>Nome do item<input name="name" maxlength="100" required value="${escapeHtml(item?.name || "")}" placeholder="Ex.: Kit de primeiros socorros"></label>
+        <label>Descrição<textarea name="description" rows="3" maxlength="2000" placeholder="Descrição exibida ao inspecionar o objeto.">${escapeHtml(item?.description || "")}</textarea></label>
+        <label>Imagem do item</label>
+        <div class="image-source-row">
+          <input name="imageUrl" type="url" value="${escapeHtml(item?.imageUrl || "")}" placeholder="Cole uma URL de imagem https://">
+          <button type="button" class="button secondary" data-action="choose-image">Biblioteca Owlbear</button>
+        </div>
+        <div class="image-preview" id="image-preview">${item?.imageUrl ? `<img src="${escapeHtml(safeImageUrl(item.imageUrl))}" alt="Prévia do item">` : `<span>PRÉVIA DA IMAGEM</span>`}</div>
+        <div class="form-grid">
+          <label>Largura<input name="width" type="number" min="1" max="16" value="${item?.width ?? 2}"></label>
+          <label>Altura<input name="height" type="number" min="1" max="16" value="${item?.height ?? 2}"></label>
+          <label>Quantidade<input name="quantity" type="number" min="1" max="999" value="${item?.quantity ?? 1}"></label>
+          <label>Ícone<input name="icon" maxlength="4" value="${escapeHtml(item?.icon || "◆")}"></label>
+        </div>
+        <label class="check-label"><input name="allowRotation" type="checkbox" ${item?.allowRotation === false ? "" : "checked"}> Permitir rotação</label>
+        <div class="dialog-actions"><button class="button primary" type="submit">${editing ? "Salvar alterações" : "Adicionar item"}</button></div>
+      </form>
+    </dialog>`;
+}
+
+function dialogsMarkup(state: InventoryAppState, editingItem?: InventoryItem): string {
   if (state.role !== "GM") return "";
   return `
-    <dialog id="add-item-dialog" class="backpack-dialog">
-      <form id="add-item-form" method="dialog">
-        <div class="dialog-heading"><div><span class="eyebrow">NOVO OBJETO</span><h2>Adicionar à mochila</h2></div><button class="icon-button" value="cancel" aria-label="Fechar">×</button></div>
-        <label>Nome do item<input name="name" maxlength="100" required placeholder="Ex.: Kit de primeiros socorros"></label>
-        <label>Descrição<textarea name="description" rows="3" maxlength="2000" placeholder="Descrição que aparecerá ao inspecionar o item."></textarea></label>
-        <label>Imagem (URL)<input name="imageUrl" type="url" placeholder="https://…"></label>
-        <div class="form-grid">
-          <label>Largura<input name="width" type="number" min="1" max="8" value="2"></label>
-          <label>Altura<input name="height" type="number" min="1" max="8" value="2"></label>
-          <label>Quantidade<input name="quantity" type="number" min="1" max="999" value="1"></label>
-          <label>Ícone<input name="icon" maxlength="4" value="◆"></label>
-        </div>
-        <label class="check-label"><input name="allowRotation" type="checkbox" checked> Permitir rotação</label>
-        <div class="dialog-actions"><button class="button secondary" value="cancel">Cancelar</button><button class="button primary" id="confirm-add" value="default">Adicionar item</button></div>
-      </form>
-    </dialog>
+    ${itemDialogMarkup(editingItem)}
     <dialog id="settings-dialog" class="backpack-dialog">
-      <form id="settings-form" method="dialog">
-        <div class="dialog-heading"><div><span class="eyebrow">CONFIGURAÇÃO DO MESTRE</span><h2>Modelo e capacidade</h2></div><button class="icon-button" value="cancel" aria-label="Fechar">×</button></div>
+      <form id="settings-form">
+        <div class="dialog-heading"><div><span class="eyebrow">CONFIGURAÇÃO DO MESTRE</span><h2>Modelo e capacidade</h2></div><button type="button" class="icon-button" data-action="close-settings-dialog" aria-label="Fechar">×</button></div>
         <label>Modelo da mochila<select name="containerStyle">
-          <option value="adventurer" ${state.inventory.containerStyle === "adventurer" ? "selected" : ""}>Aventureiro</option>
-          <option value="tactical" ${state.inventory.containerStyle === "tactical" ? "selected" : ""}>Tático</option>
-          <option value="case" ${state.inventory.containerStyle === "case" ? "selected" : ""}>Maleta rígida</option>
+          <option value="adventurer" ${state.inventory.containerStyle === "adventurer" ? "selected" : ""}>Aventureiro · couro marrom</option>
+          <option value="tactical" ${state.inventory.containerStyle === "tactical" ? "selected" : ""}>Tático · nylon escuro</option>
+          <option value="case" ${state.inventory.containerStyle === "case" ? "selected" : ""}>Maleta · estojo rígido</option>
         </select></label>
         <div class="form-grid">
           <label>Colunas<input name="gridWidth" type="number" min="4" max="16" value="${state.inventory.gridWidth}"></label>
           <label>Linhas<input name="gridHeight" type="number" min="4" max="16" value="${state.inventory.gridHeight}"></label>
         </div>
         <p class="dialog-hint">A grade só será alterada se todos os itens couberem na nova organização.</p>
-        <div class="dialog-actions"><button class="button secondary" value="cancel">Cancelar</button><button class="button primary" id="confirm-settings" value="default">Salvar configuração</button></div>
+        <div class="dialog-actions"><button class="button primary" type="submit">Salvar configuração</button></div>
       </form>
     </dialog>`;
 }
@@ -144,6 +162,7 @@ export function mountInventoryApp(
   actions: InventoryAppActions
 ): () => void {
   let selectedItemId = "";
+  let editingItemId: string | null = null;
   let busy = false;
 
   const notify = (message: string): void => {
@@ -161,10 +180,6 @@ export function mountInventoryApp(
       const state = getState();
       if (state.selectedPlayerId === state.ownPlayerId) {
         await actions.onSaveOwnInventory(next);
-      } else if (state.role === "GM") {
-        // Remote player metadata can only be written by that player's own client.
-        // The command handler applies the small operation on the target client.
-        notify("Enviando alteração ao jogador…");
       }
     } finally {
       busy = false;
@@ -183,11 +198,14 @@ export function mountInventoryApp(
 
     root.innerHTML = `
       <main class="backpack-shell style-${inventory.containerStyle}">
+        <div class="bag-leather-grain" aria-hidden="true"></div>
         <header class="app-header">
           <div class="brand-lockup"><span class="brand-mark">B</span><div><span class="eyebrow">EQUIPAMENTO PESSOAL</span><h1>BACKPACK</h1></div></div>
           <div class="header-right">
             <span class="role-pill ${state.role === "GM" ? "gm" : ""}">${state.role === "GM" ? "MESTRE" : "JOGADOR"}</span>
-            <button class="icon-button expand-button" data-action="expand" title="Abrir em tela cheia">⛶</button>
+            ${state.fullscreen
+              ? `<button class="icon-button close-fullscreen" data-action="close-fullscreen" title="Fechar tela cheia" aria-label="Fechar tela cheia">×</button>`
+              : `<button class="icon-button expand-button" data-action="expand" title="Abrir em tela cheia" aria-label="Abrir em tela cheia">⛶</button>`}
           </div>
         </header>
         ${state.role === "GM" ? `
@@ -211,14 +229,29 @@ export function mountInventoryApp(
           <aside class="inspect-panel">
             <div class="inspect-topline"><span>INSPEÇÃO</span><span>ITEM ${selected ? "SELECIONADO" : "—"}</span></div>
             <div id="inspect-content">${selectedItemMarkup(state, selectedItemId)}</div>
-            <div class="inspect-footer"><span>BACKPACK SYSTEM</span><span>V0.1</span></div>
+            <div class="inspect-footer"><span>BACKPACK SYSTEM</span><span>0.1</span></div>
           </aside>
         </section>
         <footer class="app-footer"><span><i></i> SINCRONIZADO COM A MESA</span><span>ESPAÇO UTILIZADO: ${Math.round((occupied / (inventory.gridWidth * inventory.gridHeight)) * 100)}%</span></footer>
-        ${dialogsMarkup(state)}
+        ${dialogsMarkup(state, inventory.items.find((item) => item.instanceId === editingItemId))}
         <div id="item-hover-card" class="item-hover-card" aria-hidden="true"></div>
         <div id="toast" role="status" aria-live="polite"></div>
       </main>`;
+  };
+
+  const fillItemForm = (item?: InventoryItem): void => {
+    editingItemId = item?.instanceId || null;
+    render();
+    const form = root.querySelector<HTMLFormElement>("#item-form");
+    if (!form) return;
+    const title = form.querySelector(".eyebrow");
+    const heading = form.querySelector("h2");
+    const submit = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+    if (title) title.textContent = item ? "ALTERAR OBJETO" : "NOVO OBJETO";
+    if (heading) heading.textContent = item ? "Editar item" : "Adicionar à mochila";
+    if (submit) submit.textContent = item ? "Salvar alterações" : "Adicionar item";
+    const dialog = root.querySelector<HTMLDialogElement>("#item-dialog");
+    dialog?.showModal();
   };
 
   root.addEventListener("pointerover", (event) => {
@@ -249,7 +282,11 @@ export function mountInventoryApp(
     if (target.id === "player-select") {
       selectedItemId = "";
       actions.onSelectPlayer(target.value);
-      return;
+    }
+    if (target.name === "imageUrl" && target.closest("#item-form")) {
+      const preview = root.querySelector<HTMLElement>("#image-preview");
+      const url = safeImageUrl(target.value);
+      if (preview) preview.innerHTML = url ? `<img src="${escapeHtml(url)}" alt="Prévia do item">` : "<span>PRÉVIA DA IMAGEM</span>";
     }
   });
 
@@ -266,15 +303,41 @@ export function mountInventoryApp(
       return;
     }
     if (action === "expand") { actions.onExpand(); return; }
-    if (action === "add") { root.querySelector<HTMLDialogElement>("#add-item-dialog")?.showModal(); return; }
+    if (action === "close-fullscreen") { actions.onCloseFullscreen(); return; }
+    if (action === "add") { fillItemForm(); return; }
+    if (action === "edit-item") {
+      const item = state.inventory.items.find((entry) => entry.instanceId === itemId);
+      if (item && state.role === "GM") fillItemForm(item);
+      return;
+    }
+    if (action === "choose-image") {
+      try {
+        const url = await actions.onChooseImage();
+        if (!url) return;
+        const input = root.querySelector<HTMLInputElement>('#item-form [name="imageUrl"]');
+        if (input) {
+          input.value = url;
+          input.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+      } catch {
+        notify("Não foi possível abrir a biblioteca de imagens do Owlbear.");
+      }
+      return;
+    }
+    if (action === "close-item-dialog" || action === "close-settings-dialog") {
+      const id = action === "close-item-dialog" ? "#item-dialog" : "#settings-dialog";
+      root.querySelector<HTMLDialogElement>(id)?.close();
+      editingItemId = null;
+      return;
+    }
     if (action === "settings") { root.querySelector<HTMLDialogElement>("#settings-dialog")?.showModal(); return; }
     if (!itemId) return;
 
     if (action === "rotate") {
       if (state.selectedPlayerId === state.ownPlayerId) {
         const next = rotateItem(state.inventory, itemId);
-        if (next) await updateInventory(next); else notify("Não há espaço para girar este item.");
-      } else {
+        if (next) await updateInventory(next); else notify("Não foi possível girar: não há espaço livre para o item.");
+      } else if (state.role === "GM") {
         await actions.onAdminCommand(state.selectedPlayerId, { action: "rotate", instanceId: itemId });
       }
       render();
@@ -323,35 +386,62 @@ export function mountInventoryApp(
 
   root.addEventListener("submit", async (event) => {
     const form = event.target as HTMLFormElement;
-    if (form.id === "add-item-form") {
+    if (form.id === "item-form") {
       event.preventDefault();
+      if (!form.reportValidity()) return;
       const state = getState();
       if (state.role !== "GM") return;
       const data = new FormData(form);
-      const template: ItemTemplate = {
-        name: String(data.get("name") || ""),
+      const name = String(data.get("name") || "").trim();
+      if (!name) { notify("Informe o nome do item."); return; }
+      const patch: ItemPatch = {
+        name,
         description: String(data.get("description") || ""),
-        imageUrl: String(data.get("imageUrl") || ""),
-        width: Number(data.get("width") || 1),
-        height: Number(data.get("height") || 1),
-        quantity: Number(data.get("quantity") || 1),
-        icon: String(data.get("icon") || "◆"),
+        imageUrl: safeImageUrl(String(data.get("imageUrl") || "")),
+        width: Math.max(1, Math.min(16, Number(data.get("width") || 1))),
+        height: Math.max(1, Math.min(16, Number(data.get("height") || 1))),
+        quantity: Math.max(1, Math.min(999, Number(data.get("quantity") || 1))),
+        icon: String(data.get("icon") || "◆").slice(0, 12),
         allowRotation: data.get("allowRotation") === "on"
       };
-      const item = createItemInstance(template, crypto.randomUUID());
-      if (state.selectedPlayerId === state.ownPlayerId) {
-        const next = addItem(state.inventory, item);
-        if (!next) { notify("Não há espaço livre para esse item."); return; }
-        await updateInventory(next);
+
+      if (editingItemId) {
+        if (state.selectedPlayerId === state.ownPlayerId) {
+          const next = updateItem(state.inventory, editingItemId, patch);
+          if (!next) { notify("As novas dimensões não cabem na mochila."); return; }
+          await updateInventory(next);
+        } else {
+          await actions.onAdminCommand(state.selectedPlayerId, { action: "update", instanceId: editingItemId, patch });
+        }
       } else {
-        await actions.onAdminCommand(state.selectedPlayerId, { action: "add", item: template });
+        const template: ItemTemplate = {
+          name: patch.name,
+          description: patch.description,
+          imageUrl: patch.imageUrl,
+          width: patch.width,
+          height: patch.height,
+          quantity: patch.quantity,
+          icon: patch.icon,
+          allowRotation: patch.allowRotation
+        };
+        if (state.selectedPlayerId === state.ownPlayerId) {
+          const newItem = createItemInstance(template, crypto.randomUUID());
+          const next = addItem(state.inventory, newItem);
+          if (!next) { notify("Não há espaço livre para esse item."); return; }
+          await updateInventory(next);
+        } else {
+          await actions.onAdminCommand(state.selectedPlayerId, { action: "add", item: template });
+        }
       }
-      form.reset();
-      root.querySelector<HTMLDialogElement>("#add-item-dialog")?.close();
+      root.querySelector<HTMLDialogElement>("#item-dialog")?.close();
+      editingItemId = null;
+      selectedItemId = editingItemId || selectedItemId;
       render();
     }
+
     if (form.id === "settings-form") {
       event.preventDefault();
+      if (!form.reportValidity()) return;
       const state = getState();
       if (state.role !== "GM") return;
       const data = new FormData(form);
