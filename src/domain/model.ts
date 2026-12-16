@@ -81,6 +81,29 @@ function safeText(value: unknown, limit: number): string {
   return typeof value === "string" ? value.slice(0, limit) : "";
 }
 
+/** The item bank stores rich descriptions as sanitized HTML; Backpack keeps plain text. */
+function descriptionAsText(value: unknown): string {
+  if (typeof value !== "string") return "";
+  const text = value
+    .replace(/<br\s*\/?\s*>/gi, "\n")
+    .replace(/<\/(?:p|div|li)\s*>/gi, "\n")
+    .replace(/<(?:p|div|li)\b[^>]*>/gi, "")
+    .replace(/<\/?(?:b|strong|i|em|span)\b[^>]*>/gi, "")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&#(\d+);/g, (_match, code: string) => String.fromCodePoint(Number(code)))
+    .replace(/&#x([\da-f]+);/gi, (_match, code: string) => String.fromCodePoint(parseInt(code, 16)))
+    .replace(/\r\n?/g, "\n")
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  return safeText(text, 2000);
+}
+
 export function normalizeInventory(value: unknown): InventoryData {
   const raw = value && typeof value === "object" ? value as Record<string, unknown> : {};
   const gridWidth = boundedInteger(raw.gridWidth, DEFAULT_GRID_WIDTH, 16);
@@ -135,7 +158,7 @@ export function createItemInstance(template: ItemTemplate, instanceId: string): 
     instanceId,
     sourceItemId: template.id || "",
     name: safeText(template.name || template.nome, 100) || "Novo item",
-    description: safeText(template.description || template.descricao, 2000),
+    description: descriptionAsText(template.description || template.descricao),
     imageUrl: safeText(imageUrl, 2000),
     icon: safeText(template.icon || template.icone, 12) || "◆",
     width: boundedInteger(template.width ?? template.inventoryWidth, 1, 16),
