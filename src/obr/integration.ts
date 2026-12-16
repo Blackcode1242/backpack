@@ -41,7 +41,14 @@ export async function getPartyMembers(): Promise<PartyMember[]> {
 }
 
 async function isGmSender(connectionId: string): Promise<boolean> {
-  const members = await OBR.party.getPlayers() as unknown[];
+  // Owlbear's party list may omit the local player. Include the local identity
+  // so a GM can also send an item to their own Backpack.
+  const [members, ownConnectionId, ownRole] = await Promise.all([
+    OBR.party.getPlayers() as Promise<unknown[]>,
+    OBR.player.getConnectionId(),
+    OBR.player.getRole()
+  ]);
+  if (ownRole === "GM" && ownConnectionId === connectionId) return true;
   return members.some((entry) => {
     const player = asMember(entry);
     return player?.connectionId === connectionId && player.role === "GM";
