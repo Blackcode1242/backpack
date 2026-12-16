@@ -44,7 +44,8 @@ if (!OBR.isAvailable) {
           players,
           inventory: selectedPlayerId === ownPlayerId
             ? ownInventory
-            : member ? inventoryFromMember(member) : createEmptyInventory()
+            : member ? inventoryFromMember(member) : createEmptyInventory(),
+          fullscreen: new URLSearchParams(window.location.search).get("fullscreen") === "1"
         };
       };
 
@@ -69,6 +70,11 @@ if (!OBR.isAvailable) {
             await OBR.notification.show(error instanceof Error ? error.message : "Não foi possível atualizar o inventário.", "ERROR");
           }
         },
+        onChooseImage: async (): Promise<string | null> => {
+          const chosen = await OBR.assets.downloadImages(false);
+          const first = chosen && chosen[0];
+          return first?.image?.url || null;
+        },
         onExpand: (): void => {
           const url = new URL(window.location.href);
           url.searchParams.set("fullscreen", "1");
@@ -80,6 +86,9 @@ if (!OBR.isAvailable) {
             fullScreen: true,
             hidePaper: true
           });
+        },
+        onCloseFullscreen: (): void => {
+          void OBR.modal.close(EXTENSION_ID + "/full-inventory");
         }
       };
 
