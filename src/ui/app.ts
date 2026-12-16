@@ -33,7 +33,7 @@ const STYLE_LABELS: Record<ContainerStyle, string> = {
 };
 
 const ZOOM_MIN = 1;
-const ZOOM_MAX = 8;
+const ZOOM_MAX = 4;
 
 function escapeHtml(value: unknown): string {
   return String(value ?? "").replace(/[&<>"']/g, (character) => ({
