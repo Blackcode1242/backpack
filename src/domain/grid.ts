@@ -45,7 +45,6 @@ export function findFirstFit(
       if (canPlace(inventory, item, x, y, rotated)) return { x, y };
     }
   }
-  if (item.allowRotation && !rotated) return findFirstFit(inventory, item, true);
   return null;
 }
 
