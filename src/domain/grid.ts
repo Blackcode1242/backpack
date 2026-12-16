@@ -1,5 +1,13 @@
 import type { InventoryData, InventoryItem, ItemPatch } from "./model";
 
+/** Returns the item with an orientation that matches the requested footprint orientation. */
+function withOrientation(item: InventoryItem, rotated: boolean): InventoryItem {
+  const currentlyRotated = item.rotation % 180 !== 0;
+  if (currentlyRotated === rotated) return { ...item, rotated };
+  const rotation = (item.rotation + 90) % 360;
+  return { ...item, rotation, rotated };
+}
+
 export type Footprint = { width: number; height: number };
 
 export function getFootprint(item: InventoryItem, rotated = item.rotated): Footprint {
@@ -66,7 +74,8 @@ export function moveItem(
 export function rotateItem(inventory: InventoryData, instanceId: string): InventoryData | null {
   const item = inventory.items.find((entry) => entry.instanceId === instanceId);
   if (!item || !item.allowRotation) return null;
-  const rotated = !item.rotated;
+  const rotation = ((item.rotation || 0) + 90) % 360;
+  const rotated = rotation % 180 === 90;
   const otherItems = inventory.items.filter((entry) => entry.instanceId !== instanceId);
   const withoutItem = { ...inventory, items: otherItems };
   const position = canPlace(withoutItem, item, item.x, item.y, rotated)
@@ -75,7 +84,7 @@ export function rotateItem(inventory: InventoryData, instanceId: string): Invent
   if (!position) return null;
   return {
     ...inventory,
-    items: inventory.items.map((entry) => entry.instanceId === instanceId ? { ...entry, ...position, rotated } : entry),
+    items: inventory.items.map((entry) => entry.instanceId === instanceId ? { ...entry, ...position, rotated, rotation } : entry),
     updatedAt: Date.now()
   };
 }
@@ -96,7 +105,7 @@ export function updateItem(inventory: InventoryData, instanceId: string, patch: 
     quantity: Math.max(1, Math.min(999, Math.floor(Number(patch.quantity ?? item.quantity) || 1))),
     allowRotation: patch.allowRotation ?? item.allowRotation
   };
-  if (!updated.allowRotation) updated.rotated = false;
+  if (!updated.allowRotation) { updated.rotated = false; updated.rotation = 0; }
 
   const orientations = updated.allowRotation && updated.rotated
     ? [true, false]
@@ -110,7 +119,7 @@ export function updateItem(inventory: InventoryData, instanceId: string, patch: 
     if (currentPosition) {
       return {
         ...withoutItem,
-        items: [...withoutItem.items, { ...updated, ...currentPosition, rotated }],
+        items: [...withoutItem.items, { ...withOrientation(updated, rotated), ...currentPosition }],
         updatedAt: Date.now()
       };
     }
@@ -124,7 +133,7 @@ export function addItem(inventory: InventoryData, item: InventoryItem): Inventor
   if (normalPosition) {
     return {
       ...inventory,
-      items: [...inventory.items, { ...item, ...normalPosition, rotated: false }],
+      items: [...inventory.items, { ...item, ...normalPosition, rotated: false, rotation: 0 }],
       updatedAt: Date.now()
     };
   }
@@ -133,7 +142,7 @@ export function addItem(inventory: InventoryData, item: InventoryItem): Inventor
   if (!rotatedPosition) return null;
   return {
     ...inventory,
-    items: [...inventory.items, { ...item, ...rotatedPosition, rotated: true }],
+    items: [...inventory.items, { ...item, ...rotatedPosition, rotated: true, rotation: 90 }],
     updatedAt: Date.now()
   };
 }
@@ -160,4 +169,33 @@ export function updateInventorySettings(
     if (!canPlace({ ...next, items: next.items.slice(0, index) }, item, item.x, item.y)) return null;
   }
   return { ...next, updatedAt: Date.now() };
+}
+
+export type TransferResult = { source: InventoryData; destination: InventoryData };
+
+/**
+ * Moves an item (or part of its stack) from one inventory to another.
+ * Returns null when the item does not exist or the destination has no room.
+ */
+export function transferItem(
+  source: InventoryData,
+  destination: InventoryData,
+  instanceId: string,
+  newInstanceId: string,
+  quantity?: number
+): TransferResult | null {
+  const item = source.items.find((entry) => entry.instanceId === instanceId);
+  if (!item) return null;
+  const amount = Math.max(1, Math.min(item.quantity, Math.floor(Number(quantity ?? item.quantity)) || item.quantity));
+  const moved: InventoryItem = { ...item, instanceId: newInstanceId, quantity: amount, x: 0, y: 0, rotated: false, rotation: 0 };
+  const nextDestination = addItem(destination, moved);
+  if (!nextDestination) return null;
+  const nextSource = amount >= item.quantity
+    ? removeItem(source, instanceId)
+    : {
+      ...source,
+      items: source.items.map((entry) => entry.instanceId === instanceId ? { ...entry, quantity: entry.quantity - amount } : entry),
+      updatedAt: Date.now()
+    };
+  return { source: nextSource, destination: nextDestination };
 }

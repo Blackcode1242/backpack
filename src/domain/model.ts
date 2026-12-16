@@ -11,7 +11,10 @@ export type InventoryItem = {
   height: number;
   x: number;
   y: number;
+  /** Derived from `rotation`: true when the item is turned 90° or 270°. */
   rotated: boolean;
+  /** Orientation in degrees (0, 90, 180 or 270). Every click on rotate adds 90. */
+  rotation: number;
   quantity: number;
   allowRotation: boolean;
 };
@@ -68,6 +71,12 @@ function boundedInteger(value: unknown, fallback: number, maximum: number): numb
   return Number.isFinite(parsed) ? Math.max(1, Math.min(maximum, Math.floor(parsed))) : fallback;
 }
 
+export function normalizeRotation(value: unknown): number {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) return 0;
+  return (((Math.round(parsed / 90) * 90) % 360) + 360) % 360;
+}
+
 function safeText(value: unknown, limit: number): string {
   return typeof value === "string" ? value.slice(0, limit) : "";
 }
@@ -86,7 +95,8 @@ export function normalizeInventory(value: unknown): InventoryData {
     const item = entry as Record<string, unknown>;
     const width = boundedInteger(item.width, 1, 16);
     const height = boundedInteger(item.height, 1, 16);
-    const rotated = Boolean(item.rotated);
+    const rotation = normalizeRotation(item.rotation !== undefined ? item.rotation : item.rotated ? 90 : 0);
+    const rotated = rotation % 180 !== 0;
     const effectiveWidth = rotated ? height : width;
     const effectiveHeight = rotated ? width : height;
     const x = Math.max(0, Math.min(gridWidth - effectiveWidth, Math.floor(Number(item.x) || 0)));
@@ -103,6 +113,7 @@ export function normalizeInventory(value: unknown): InventoryData {
       x,
       y,
       rotated,
+      rotation,
       quantity: boundedInteger(item.quantity, 1, 999),
       allowRotation: item.allowRotation !== false
     }];
@@ -132,6 +143,7 @@ export function createItemInstance(template: ItemTemplate, instanceId: string): 
     x: 0,
     y: 0,
     rotated: false,
+    rotation: 0,
     quantity: boundedInteger(template.quantity ?? template.qtd, 1, 999),
     allowRotation: template.allowRotation !== false && template.rotatable !== false
   };

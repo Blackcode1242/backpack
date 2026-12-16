@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { addItem, canPlace, findFirstFit, moveItem, rotateItem, updateInventorySettings, updateItem } from "./grid";
+import { addItem, canPlace, findFirstFit, moveItem, rotateItem, transferItem, updateInventorySettings, updateItem } from "./grid";
 import { createEmptyInventory, type InventoryItem } from "./model";
 
 const item = (instanceId: string, width = 2, height = 2): InventoryItem => ({
   instanceId, sourceItemId: instanceId, name: instanceId, description: "", imageUrl: "", icon: "◆",
-  width, height, x: 0, y: 0, rotated: false, quantity: 1, allowRotation: true
+  width, height, x: 0, y: 0, rotated: false, rotation: 0, quantity: 1, allowRotation: true
 });
 
 describe("inventory grid", () => {
@@ -101,5 +101,32 @@ describe("inventory grid", () => {
   it("does not shrink a grid when existing items would no longer fit", () => {
     const inventory = { ...createEmptyInventory(), items: [{ ...item("long"), width: 2, height: 5, x: 0, y: 0 }] };
     expect(updateInventorySettings(inventory, { gridHeight: 4 })).toBeNull();
+  });
+
+  it("turns 90 degrees on every rotation and comes back after four", () => {
+    let inventory = { ...createEmptyInventory(), items: [{ ...item("a", 2, 3), x: 0, y: 0 }] };
+    const seen: number[] = [];
+    for (let step = 0; step < 4; step += 1) {
+      inventory = rotateItem(inventory, "a")!;
+      seen.push(inventory.items[0]!.rotation);
+    }
+    expect(seen).toEqual([90, 180, 270, 0]);
+    expect(inventory.items[0]!.rotated).toBe(false);
+  });
+
+  it("transfers part of a stack to another inventory", () => {
+    const source = { ...createEmptyInventory(), items: [{ ...item("ammo", 1, 1), quantity: 10 }] };
+    const result = transferItem(source, createEmptyInventory(), "ammo", "new-id", 4);
+    expect(result?.source.items[0]?.quantity).toBe(6);
+    expect(result?.destination.items[0]).toMatchObject({ instanceId: "new-id", quantity: 4 });
+  });
+
+  it("moves the whole item and refuses when the destination is full", () => {
+    const source = { ...createEmptyInventory(), items: [{ ...item("kit", 2, 2) }] };
+    const moved = transferItem(source, createEmptyInventory(), "kit", "k2");
+    expect(moved?.source.items).toHaveLength(0);
+    expect(moved?.destination.items).toHaveLength(1);
+    const full = { ...createEmptyInventory(), gridWidth: 2, gridHeight: 2, items: [{ ...item("x", 2, 2) }] };
+    expect(transferItem(source, full, "kit", "k3")).toBeNull();
   });
 });
