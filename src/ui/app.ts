@@ -134,10 +134,10 @@ function itemDialogMarkup(item?: InventoryItem): string {
     </dialog>`;
 }
 
-function dialogsMarkup(state: InventoryAppState): string {
+function dialogsMarkup(state: InventoryAppState, editingItem?: InventoryItem): string {
   if (state.role !== "GM") return "";
   return `
-    ${itemDialogMarkup()}
+    ${itemDialogMarkup(editingItem)}
     <dialog id="settings-dialog" class="backpack-dialog">
       <form id="settings-form">
         <div class="dialog-heading"><div><span class="eyebrow">CONFIGURAÇÃO DO MESTRE</span><h2>Modelo e capacidade</h2></div><button type="button" class="icon-button" data-action="close-settings-dialog" aria-label="Fechar">×</button></div>
@@ -233,7 +233,7 @@ export function mountInventoryApp(
           </aside>
         </section>
         <footer class="app-footer"><span><i></i> SINCRONIZADO COM A MESA</span><span>ESPAÇO UTILIZADO: ${Math.round((occupied / (inventory.gridWidth * inventory.gridHeight)) * 100)}%</span></footer>
-        ${dialogsMarkup(state)}
+        ${dialogsMarkup(state, inventory.items.find((item) => item.instanceId === editingItemId))}
         <div id="item-hover-card" class="item-hover-card" aria-hidden="true"></div>
         <div id="toast" role="status" aria-live="polite"></div>
       </main>`;
