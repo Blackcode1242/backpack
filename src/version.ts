@@ -1,4 +1,4 @@
-export const VERSION = "0.2.1";
+export const VERSION = "0.2.2";
 export const EXTENSION_ID = "com.blackcode1242.backpack";
 export const INVENTORY_METADATA_KEY = EXTENSION_ID + "/inventory";
 export const SYNC_CHANNEL = EXTENSION_ID + "/sync";
