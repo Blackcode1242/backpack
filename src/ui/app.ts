@@ -17,7 +17,7 @@ export type InventoryAppActions = {
   onSaveOwnInventory: (inventory: InventoryData) => Promise<void>;
   onAdminCommand: (playerId: string, command: AdminCommand) => Promise<void>;
   onChooseImage: () => Promise<string | null>;
-  onExpand: () => void;
+  onExpand: (playerId: string) => void;
   onCloseFullscreen: () => void;
 };
 
@@ -45,7 +45,7 @@ function safeImageUrl(value: string): string {
 function selectedItemMarkup(state: InventoryAppState, selectedItemId: string): string {
   const item = state.inventory.items.find((entry) => entry.instanceId === selectedItemId);
   if (!item) {
-    return `<div class="inspect-empty"><span class="inspect-symbol">⌖</span><strong>Inspecionar objeto</strong><p>Selecione um item para consultar seus detalhes.</p></div>`;
+    return `<div class="inspect-empty"><strong>Nenhum item selecionado</strong></div>`;
   }
   const footprint = getFootprint(item);
   const image = safeImageUrl(item.imageUrl);
@@ -69,7 +69,7 @@ function itemMarkup(state: InventoryAppState, selectedItemId: string): string {
     const selected = selectedItemId === item.instanceId;
     const image = safeImageUrl(item.imageUrl);
     return `
-      <button class="inventory-item ${selected ? "selected" : ""}" draggable="true"
+      <button class="inventory-item ${selected ? "selected" : ""} ${item.rotated ? "rotated" : ""}" draggable="true"
         data-item-id="${escapeHtml(item.instanceId)}" data-name="${escapeHtml(item.name)}"
         data-description="${escapeHtml(item.description || "Sem descrição.")}"
         aria-label="${escapeHtml(item.name)}"
@@ -88,12 +88,10 @@ function gridMarkup(state: InventoryAppState, selectedItemId: string): string {
   }).join("");
   return `
     <div class="grid-frame">
-      <div class="grid-topline"><span>COMPARTIMENTO PRINCIPAL</span><span>${state.inventory.gridWidth} × ${state.inventory.gridHeight}</span></div>
       <div class="inventory-grid" style="--grid-cols:${state.inventory.gridWidth};--grid-rows:${state.inventory.gridHeight}">
         <div class="grid-cells">${cells}</div>
         <div class="grid-items">${itemMarkup(state, selectedItemId)}</div>
       </div>
-      <div class="grid-footline"><span>ARRASTE PARA ORGANIZAR</span><span>↻ INSPECIONE E GIRE</span></div>
     </div>`;
 }
 
@@ -142,9 +140,9 @@ function dialogsMarkup(state: InventoryAppState, editingItem?: InventoryItem): s
       <form id="settings-form">
         <div class="dialog-heading"><div><span class="eyebrow">CONFIGURAÇÃO DO MESTRE</span><h2>Modelo e capacidade</h2></div><button type="button" class="icon-button" data-action="close-settings-dialog" aria-label="Fechar">×</button></div>
         <label>Modelo da mochila<select name="containerStyle">
-          <option value="adventurer" ${state.inventory.containerStyle === "adventurer" ? "selected" : ""}>Aventureiro · couro marrom</option>
-          <option value="tactical" ${state.inventory.containerStyle === "tactical" ? "selected" : ""}>Tático · nylon escuro</option>
-          <option value="case" ${state.inventory.containerStyle === "case" ? "selected" : ""}>Maleta · estojo rígido</option>
+          <option value="adventurer" ${state.inventory.containerStyle === "adventurer" ? "selected" : ""}>Aventureiro</option>
+          <option value="tactical" ${state.inventory.containerStyle === "tactical" ? "selected" : ""}>Tático</option>
+          <option value="case" ${state.inventory.containerStyle === "case" ? "selected" : ""}>Maleta rígida</option>
         </select></label>
         <div class="form-grid">
           <label>Colunas<input name="gridWidth" type="number" min="4" max="16" value="${state.inventory.gridWidth}"></label>
@@ -189,6 +187,26 @@ export function mountInventoryApp(
   const render = (): void => {
     const state = getState();
     const { inventory } = state;
+    if (state.role === "GM" && !state.fullscreen) {
+      root.innerHTML = `
+        <main class="backpack-shell control-panel style-${inventory.containerStyle}">
+          <header class="app-header">
+            <div class="brand-lockup"><span class="brand-mark">B</span><div><h1>BACKPACK</h1></div></div>
+            <span class="role-pill gm">MESTRE</span>
+          </header>
+          <section class="control-content">
+            <label class="control-label" for="player-select">Inventário</label>
+            <select id="player-select" aria-label="Selecionar jogador">${playerOptions(state)}</select>
+            <div class="control-actions">
+              <button class="button secondary" data-action="settings">Configurar</button>
+              <button class="button primary" data-action="open-backpack">Abrir mochila <span aria-hidden="true">↗</span></button>
+            </div>
+          </section>
+          ${dialogsMarkup(state)}
+          <div id="toast" role="status" aria-live="polite"></div>
+        </main>`;
+      return;
+    }
     const occupied = inventory.items.reduce((total, item) => {
       const footprint = getFootprint(item);
       return total + footprint.width * footprint.height;
@@ -197,10 +215,10 @@ export function mountInventoryApp(
     if (!selected) selectedItemId = "";
 
     root.innerHTML = `
-      <main class="backpack-shell style-${inventory.containerStyle}">
+      <main class="backpack-shell fullscreen-mode style-${inventory.containerStyle}">
         <div class="bag-leather-grain" aria-hidden="true"></div>
         <header class="app-header">
-          <div class="brand-lockup"><span class="brand-mark">B</span><div><span class="eyebrow">EQUIPAMENTO PESSOAL</span><h1>BACKPACK</h1></div></div>
+          <div class="brand-lockup"><span class="brand-mark">B</span><div><h1>BACKPACK</h1></div></div>
           <div class="header-right">
             <span class="role-pill ${state.role === "GM" ? "gm" : ""}">${state.role === "GM" ? "MESTRE" : "JOGADOR"}</span>
             ${state.fullscreen
@@ -227,12 +245,11 @@ export function mountInventoryApp(
             <div class="bag-stitch stitch-a"></div><div class="bag-stitch stitch-b"></div>
           </div>
           <aside class="inspect-panel">
-            <div class="inspect-topline"><span>INSPEÇÃO</span><span>ITEM ${selected ? "SELECIONADO" : "—"}</span></div>
+            <div class="inspect-topline"><span>INSPEÇÃO</span></div>
             <div id="inspect-content">${selectedItemMarkup(state, selectedItemId)}</div>
-            <div class="inspect-footer"><span>BACKPACK SYSTEM</span><span>0.1</span></div>
+            
           </aside>
         </section>
-        <footer class="app-footer"><span><i></i> SINCRONIZADO COM A MESA</span><span>ESPAÇO UTILIZADO: ${Math.round((occupied / (inventory.gridWidth * inventory.gridHeight)) * 100)}%</span></footer>
         ${dialogsMarkup(state, inventory.items.find((item) => item.instanceId === editingItemId))}
         <div id="item-hover-card" class="item-hover-card" aria-hidden="true"></div>
         <div id="toast" role="status" aria-live="polite"></div>
