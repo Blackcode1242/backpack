@@ -44,7 +44,7 @@ A extensão escuta o canal `com.inventario.mestre/backpack-delivery`. O banco de
 }
 ```
 
-A imagem é referenciada por URL; bytes de imagem nunca são colocados nos metadados. A integração de envio no repositório `itens-e-inventarios` será adicionada em uma alteração própria depois da validação deste núcleo.
+A imagem é referenciada por URL; bytes de imagem nunca são colocados nos metadados. O botão **Enviar à mochila** do repositório `itens-e-inventarios` já transmite nome, descrição, imagem, dimensões, quantidade e permissão de rotação para o jogador escolhido. A descrição rica do banco é convertida em texto simples ao chegar à Backpack. Campos personalizados, notas e peso não são importados automaticamente: o Mestre pode acrescentar manualmente o que quiser à descrição do item na Backpack.
 
 ## Desenvolvimento local
 
