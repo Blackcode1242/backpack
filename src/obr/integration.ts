@@ -1,6 +1,6 @@
 import OBR from "@owlbear-rodeo/sdk";
-import { addItem, moveItem, removeItem, rotateItem, updateInventorySettings } from "../domain/grid";
-import { createItemInstance, normalizeInventory, type InventoryData, type ItemTemplate } from "../domain/model";
+import { addItem, moveItem, removeItem, rotateItem, updateInventorySettings, updateItem } from "../domain/grid";
+import { createItemInstance, normalizeInventory, type InventoryData, type ItemPatch, type ItemTemplate } from "../domain/model";
 import { INVENTORY_METADATA_KEY, ITEM_DELIVERY_CHANNEL, ITEM_BANK_CHANNEL, SYNC_CHANNEL } from "../version";
 import { loadOwnInventory, saveOwnInventory } from "./storage";
 
@@ -18,6 +18,7 @@ export type AdminCommand =
   | { action: "move"; instanceId: string; x: number; y: number }
   | { action: "rotate"; instanceId: string }
   | { action: "remove"; instanceId: string }
+  | { action: "update"; instanceId: string; patch: ItemPatch }
   | { action: "settings"; gridWidth?: number; gridHeight?: number; containerStyle?: InventoryData["containerStyle"] };
 
 type SyncEnvelope = {
@@ -92,6 +93,10 @@ async function applyCommand(command: AdminCommand): Promise<{ inventory: Invento
       break;
     case "remove":
       next = removeItem(inventory, command.instanceId);
+      break;
+    case "update":
+      next = updateItem(inventory, command.instanceId, command.patch);
+      if (!next) return { inventory, changed: false, message: "As alterações não cabem na mochila ou o item não foi encontrado." };
       break;
     case "settings":
       next = updateInventorySettings(inventory, {
