@@ -1,0 +1,16 @@
+{
+  "name": "Backpack (desenvolvimento)",
+  "version": "0.1.0",
+  "manifest_version": 1,
+  "description": "Versão local de desenvolvimento da extensão Backpack.",
+  "author": "Blackcode1242",
+  "icon": "http://localhost:5173/icon.svg",
+  "action": {
+    "title": "Backpack Dev",
+    "icon": "http://localhost:5173/icon.svg",
+    "popover": "http://localhost:5173/?dev=1",
+    "width": 560,
+    "height": 740
+  },
+  "background_url": "http://localhost:5173/background.html"
+}

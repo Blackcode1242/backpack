@@ -1,0 +1,134 @@
+export type ContainerStyle = "adventurer" | "tactical" | "case";
+
+export type InventoryItem = {
+  instanceId: string;
+  sourceItemId: string;
+  name: string;
+  description: string;
+  imageUrl: string;
+  icon: string;
+  width: number;
+  height: number;
+  x: number;
+  y: number;
+  rotated: boolean;
+  quantity: number;
+  allowRotation: boolean;
+};
+
+export type InventoryData = {
+  schemaVersion: 1;
+  gridWidth: number;
+  gridHeight: number;
+  containerStyle: ContainerStyle;
+  items: InventoryItem[];
+  updatedAt: number;
+};
+
+export type ItemTemplate = {
+  id?: string;
+  name?: string;
+  nome?: string;
+  description?: string;
+  descricao?: string;
+  imageUrl?: string;
+  img?: string;
+  icon?: string;
+  icone?: string;
+  width?: number;
+  height?: number;
+  inventoryWidth?: number;
+  inventoryHeight?: number;
+  allowRotation?: boolean;
+  rotatable?: boolean;
+  quantity?: number;
+  qtd?: number;
+};
+
+export const DEFAULT_GRID_WIDTH = 8;
+export const DEFAULT_GRID_HEIGHT = 8;
+
+export function createEmptyInventory(): InventoryData {
+  return {
+    schemaVersion: 1,
+    gridWidth: DEFAULT_GRID_WIDTH,
+    gridHeight: DEFAULT_GRID_HEIGHT,
+    containerStyle: "adventurer",
+    items: [],
+    updatedAt: Date.now()
+  };
+}
+
+function boundedInteger(value: unknown, fallback: number, maximum: number): number {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? Math.max(1, Math.min(maximum, Math.floor(parsed))) : fallback;
+}
+
+function safeText(value: unknown, limit: number): string {
+  return typeof value === "string" ? value.slice(0, limit) : "";
+}
+
+export function normalizeInventory(value: unknown): InventoryData {
+  const raw = value && typeof value === "object" ? value as Record<string, unknown> : {};
+  const gridWidth = boundedInteger(raw.gridWidth, DEFAULT_GRID_WIDTH, 16);
+  const gridHeight = boundedInteger(raw.gridHeight, DEFAULT_GRID_HEIGHT, 16);
+  const style = raw.containerStyle;
+  const containerStyle: ContainerStyle =
+    style === "tactical" || style === "case" || style === "adventurer" ? style : "adventurer";
+
+  const sourceItems = Array.isArray(raw.items) ? raw.items : [];
+  const items: InventoryItem[] = sourceItems.slice(0, 160).flatMap((entry, index) => {
+    if (!entry || typeof entry !== "object") return [];
+    const item = entry as Record<string, unknown>;
+    const width = boundedInteger(item.width, 1, 16);
+    const height = boundedInteger(item.height, 1, 16);
+    const rotated = Boolean(item.rotated);
+    const effectiveWidth = rotated ? height : width;
+    const effectiveHeight = rotated ? width : height;
+    const x = Math.max(0, Math.min(gridWidth - effectiveWidth, Math.floor(Number(item.x) || 0)));
+    const y = Math.max(0, Math.min(gridHeight - effectiveHeight, Math.floor(Number(item.y) || 0)));
+    return [{
+      instanceId: safeText(item.instanceId, 100) || `legacy-${index}-${Date.now()}`,
+      sourceItemId: safeText(item.sourceItemId, 120),
+      name: safeText(item.name, 100) || "Item sem nome",
+      description: safeText(item.description, 2000),
+      imageUrl: safeText(item.imageUrl, 2000),
+      icon: safeText(item.icon, 12) || "◆",
+      width,
+      height,
+      x,
+      y,
+      rotated,
+      quantity: boundedInteger(item.quantity, 1, 999),
+      allowRotation: item.allowRotation !== false
+    }];
+  });
+
+  return {
+    schemaVersion: 1,
+    gridWidth,
+    gridHeight,
+    containerStyle,
+    items,
+    updatedAt: Number(raw.updatedAt) || Date.now()
+  };
+}
+
+export function createItemInstance(template: ItemTemplate, instanceId: string): InventoryItem {
+  const imageUrl = template.imageUrl || template.img || "";
+  return {
+    instanceId,
+    sourceItemId: template.id || "",
+    name: safeText(template.name || template.nome, 100) || "Novo item",
+    description: safeText(template.description || template.descricao, 2000),
+    imageUrl: safeText(imageUrl, 2000),
+    icon: safeText(template.icon || template.icone, 12) || "◆",
+    width: boundedInteger(template.width ?? template.inventoryWidth, 1, 16),
+    height: boundedInteger(template.height ?? template.inventoryHeight, 1, 16),
+    x: 0,
+    y: 0,
+    rotated: false,
+    quantity: boundedInteger(template.quantity ?? template.qtd, 1, 999),
+    allowRotation: template.allowRotation !== false && template.rotatable !== false
+  };
+}
