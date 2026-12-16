@@ -155,7 +155,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .zoom-viewport.zoomed { cursor: grab; }
 .zoom-viewport.panning { cursor: grabbing; }
 .zoom-layer { position: absolute; inset: 0; display: grid; place-items: center; transform-origin: 50% 50%; will-change: transform; }
-.zoom-layer img { display: block; width: auto; height: auto; max-width: 92%; max-height: 92%; object-fit: contain; object-position: center; filter: drop-shadow(0 10px 12px #000d); user-select: none; -webkit-user-drag: none; }
+.zoom-layer img { display: block; width: 78%; height: 78%; object-fit: contain; object-position: center; filter: drop-shadow(0 10px 12px #000d); user-select: none; -webkit-user-drag: none; }
 .inspect-glyph { color: var(--hl); font: 700 64px "Barlow Condensed", sans-serif; }
 .inspect-glyph.big { font-size: 160px; }
 .zoom-tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
@@ -188,7 +188,7 @@ input, textarea, select {
 .lightbox-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 14px 20px; }
 .lightbox-bar strong { margin-right: auto; font: 700 24px "Barlow Condensed", sans-serif; }
 .lightbox-view { flex: 1; width: auto; max-height: none; aspect-ratio: auto; margin: 0 20px; border: 0; background: transparent; box-shadow: none; }
-.lightbox-view .zoom-layer img { width: 96%; height: 96%; }
+.lightbox-view .zoom-layer img { width: 88%; height: 88%; }
 .lightbox-hint { margin: 0; padding: 10px; text-align: center; color: var(--muted); font-size: 12px; }
 
 /* hover card and toast */
