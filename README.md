@@ -2,8 +2,9 @@
 
 Inventário visual por personagem, inspirado em inventários espaciais de jogos de sobrevivência. Esta extensão é independente e está preparada para conversar com **Inventário do Mestre**.
 
-## Versão 0.2.0
+## Versão 0.2.1
 
+- Atualiza a identificação da extensão para que o Owlbear reconheça a nova versão e recarregue os arquivos publicados.
 - Visual inspirado nos inventários de Resident Evil: grade escura em células, moldura de couro, lona ou aço, destaque no item selecionado.
 - Tela cheia mostra apenas a mochila e o painel de inspeção, com um botão para fechar (ou `Esc`).
 - Adicionar item, configurar a mochila e escolher qual mochila o Mestre acessa ficam no painel da extensão.
